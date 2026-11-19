@@ -24,7 +24,7 @@
   30 seconds, and reject files exceeding 10 MiB. Other storage hosts fail closed
   until verified and explicitly allowed in `src/export.ts`.
 
-Connect Claude Desktop, Cursor, or another stdio-compatible MCP client to Mekari Jurnal. Read accounts, invoices, customers, products, and reports, with optional write and destructive operations.
+Connect an MCP client to Mekari Jurnal over stdio or local Streamable HTTP. Read accounts, invoices, customers, products, and reports, with optional write and destructive operations.
 
 Tools are generated from the bundled Swagger specification. Each tool maps directly to a Mekari Jurnal API operation; the server does not add business workflows or support other Mekari products.
 
@@ -87,6 +87,18 @@ Restart or reload your MCP client. Read tools register by default; this setup do
 Alternatively, provide credentials through the client's server `env` block and omit the `--env-file` argument.
 
 > `.env` is not loaded automatically. Use `--env-file` or provide environment variables explicitly.
+
+### Alternative: Streamable HTTP
+
+After building, start the server from the repository root:
+
+```bash
+node --env-file=.env dist/src/index.js --http
+```
+
+Select **Streamable HTTP** in your MCP client and enter `http://127.0.0.1:3000/mcp`. Set `PORT` to change the port. Without `--http`, the server uses stdio.
+
+HTTP binds to loopback without client authentication. Local processes can use the server's Mekari credentials through its enabled tools. Do not expose the port through a tunnel or public proxy.
 
 ---
 
@@ -230,7 +242,7 @@ Restart your MCP server after changing configuration.
 ## Known Limitations
 
 - **Mekari Jurnal only:** Other Mekari products are not supported.
-- **Local stdio only:** No HTTP transport, hosted endpoint, or remote OAuth flow is implemented.
+- **Local clients only:** No hosted endpoint or remote OAuth flow.
 - **Specification-based coverage:** Tools reflect the bundled Swagger file, not live API discovery. Schemas and examples inherit source-specification limitations.
 - **No automatic pagination:** One page per paged tool call.
 - **No business orchestration:** The server translates API operations rather than combining them into workflows.

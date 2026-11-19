@@ -1,0 +1,53 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
+
+import { loadMekariConfig } from "./config.js";
+import { createMekariMcpServer } from "./server.js";
+
+export function createHttpServer(config = loadMekariConfig()) {
+  return createServer(async (req, res) => {
+    const { host, origin } = req.headers;
+    const port = req.socket.localPort;
+    const validHost = ["localhost", "127.0.0.1"].some(
+      (name) => host === `${name}:${port}` || (port === 80 && host === name),
+    );
+    if (!validHost || (origin !== undefined && origin !== `http://${host}`)) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (req.url?.split("?")[0] !== "/mcp") {
+      res.writeHead(404).end();
+      return;
+    }
+    if (req.method !== "POST") {
+      res.writeHead(405, { Allow: "POST" }).end();
+      return;
+    }
+
+    try {
+      const server = createMekariMcpServer(config);
+      const transport = new StreamableHTTPServerTransport({
+        sessionIdGenerator: undefined,
+        enableJsonResponse: true,
+      });
+      res.once("close", () => { void server.close(); });
+      await server.connect(transport);
+      await transport.handleRequest(req, res);
+    } catch {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
+    }
+  });
+}
+
+export async function runHttpServer(): Promise<void> {
+  const port = Number(process.env.PORT ?? 3000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be an integer from 1 to 65535");
+  }
+  const server = createHttpServer();
+  server.listen(port, "127.0.0.1");
+  await once(server, "listening");
+  console.error(`MCP listening on http://127.0.0.1:${port}/mcp`);
+}
