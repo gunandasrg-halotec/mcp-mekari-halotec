@@ -39,7 +39,6 @@ jobs:
             printf 'MEKARI_BASE_URL=https://api.mekari.com\n'
             printf 'MEKARI_ENABLE_MUTATIONS=false\n'
             printf 'MEKARI_ENABLE_DESTRUCTIVE=false\n'
-            printf 'MEKARI_MODULES=accounts\n'
           } | ssh_cmd "umask 077; cat > $APP_DIR/.env"
           ssh_cmd "set -e; cd $APP_DIR; docker compose up -d --build --remove-orphans; docker image prune -f >/dev/null"
 
