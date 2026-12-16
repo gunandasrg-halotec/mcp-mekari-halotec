@@ -46,8 +46,10 @@ export async function runHttpServer(): Promise<void> {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be an integer from 1 to 65535");
   }
+  // Loopback by default; containers set HOST=0.0.0.0 and stay unpublished.
+  const host = process.env.HOST ?? "127.0.0.1";
   const server = createHttpServer();
-  server.listen(port, "127.0.0.1");
+  server.listen(port, host);
   await once(server, "listening");
-  console.error(`MCP listening on http://127.0.0.1:${port}/mcp`);
+  console.error(`MCP listening on http://${host}:${port}/mcp`);
 }

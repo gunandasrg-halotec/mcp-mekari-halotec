@@ -51,8 +51,7 @@ jobs:
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_TARGET" \
             'docker inspect -f "{{.State.Status}} restarts={{.RestartCount}}" mcp-mekari-halotec; docker logs --tail 5 mcp-mekari-halotec 2>&1'
           ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_TARGET" \
-            'curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:18083/mcp -H "content-type: application/json" -H "accept: application/json, text/event-stream" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"deploy-check\",\"version\":\"1\"}}}"' \
-            | tee /dev/stderr | grep -q '^200$'
+            'docker exec mcp-mekari-halotec node -e "fetch(\"http://127.0.0.1:18083/mcp\",{method:\"POST\",headers:{\"content-type\":\"application/json\",accept:\"application/json, text/event-stream\"},body:JSON.stringify({jsonrpc:\"2.0\",id:1,method:\"initialize\",params:{protocolVersion:\"2025-06-18\",capabilities:{},clientInfo:{name:\"deploy-check\",version:\"1\"}}})}).then(r=>{console.log(r.status);process.exit(r.status===200?0:1)})"'
 
       - name: Clean up key
         if: always()
