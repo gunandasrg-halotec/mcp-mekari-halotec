@@ -9,6 +9,7 @@ services:
     environment:
       HOST: "0.0.0.0"
       PORT: "18083"
+      MCP_ALLOWED_HOSTS: "mcp-mekari.halotec.my.id"
       MEKARI_DEBUG_LOG_BODIES: "false"
     networks: [dokploy-network]
     restart: unless-stopped
