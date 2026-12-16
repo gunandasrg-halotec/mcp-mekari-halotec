@@ -1,0 +1,59 @@
+name: Deploy to halotec prod
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Write .env and deploy
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+          MEKARI_CLIENT_ID: ${{ secrets.MEKARI_CLIENT_ID }}
+          MEKARI_CLIENT_SECRET: ${{ secrets.MEKARI_CLIENT_SECRET }}
+        run: |
+          ssh_cmd() { ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes "$DEPLOY_TARGET" "$@"; }
+          APP_DIR='~/mcp-mekari-halotec'
+          ssh_cmd "set -e; if [ ! -d $APP_DIR/.git ]; then git clone https://github.com/${{ github.repository }}.git $APP_DIR; fi; cd $APP_DIR; git fetch --quiet origin main; git reset --hard ${{ github.sha }}"
+          # Secrets travel over stdin, never on a command line.
+          {
+            printf 'MEKARI_CLIENT_ID=%s\n' "$MEKARI_CLIENT_ID"
+            printf 'MEKARI_CLIENT_SECRET=%s\n' "$MEKARI_CLIENT_SECRET"
+            printf 'MEKARI_BASE_URL=https://api.mekari.com\n'
+            printf 'MEKARI_ENABLE_MUTATIONS=false\n'
+            printf 'MEKARI_ENABLE_DESTRUCTIVE=false\n'
+            printf 'MEKARI_MODULES=acc\n'
+          } | ssh_cmd "umask 077; cat > $APP_DIR/.env"
+          ssh_cmd "set -e; cd $APP_DIR; docker compose up -d --build --remove-orphans; docker image prune -f >/dev/null"
+
+      - name: Health check
+        env:
+          DEPLOY_TARGET: ${{ vars.DEPLOY_TARGET }}
+        run: |
+          sleep 5
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_TARGET" \
+            'docker inspect -f "{{.State.Status}} restarts={{.RestartCount}}" mcp-mekari-halotec; docker logs --tail 5 mcp-mekari-halotec 2>&1'
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "$DEPLOY_TARGET" \
+            'curl -s -o /dev/null -w "%{http_code}\n" -X POST http://127.0.0.1:18083/mcp -H "content-type: application/json" -H "accept: application/json, text/event-stream" -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"deploy-check\",\"version\":\"1\"}}}"' \
+            | tee /dev/stderr | grep -q '^200$'
+
+      - name: Clean up key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

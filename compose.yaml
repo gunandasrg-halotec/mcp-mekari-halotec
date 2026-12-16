@@ -1,0 +1,18 @@
+# MCP Mekari Halotec. The server binds 127.0.0.1 only (see src/http.ts),
+# so the container shares the host network and stays loopback-only.
+services:
+  mekari-mcp:
+    build: .
+    image: mcp-mekari-halotec:latest
+    container_name: mcp-mekari-halotec
+    network_mode: host
+    env_file: .env
+    environment:
+      PORT: ${MCP_PORT:-18083}
+      MEKARI_DEBUG_LOG_BODIES: "false"
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
